@@ -125,21 +125,25 @@ def single_sample_tab(model, stats: dict) -> None:
 
 
 def batch_tab(model, stats: dict) -> None:
-    st.write("Unggah file CSV dengan kolom: " + ", ".join(f"`{f}`" for f in config.FEATURES))
+    st.write("Unggah file CSV atau Excel (.xlsx, sheet pertama) dengan kolom: "
+             + ", ".join(f"`{f}`" for f in config.FEATURES))
 
     template = get_csv(str(config.TEST_CSV))[config.FEATURES].head(10)
     st.download_button(
         "Unduh contoh CSV", template.to_csv(index=False), "contoh_input.csv", "text/csv"
     )
 
-    uploaded = st.file_uploader("File CSV", type=["csv"])
+    uploaded = st.file_uploader("File CSV atau Excel", type=["csv", "xlsx"])
     if uploaded is None:
         return
 
     try:
-        df = pd.read_csv(uploaded, sep=None, engine="python")
+        if uploaded.name.lower().endswith(".xlsx"):
+            df = pd.read_excel(uploaded)
+        else:
+            df = pd.read_csv(uploaded, sep=None, engine="python")
     except Exception:
-        st.error("File tidak dapat dibaca sebagai CSV.")
+        st.error("File tidak dapat dibaca. Pastikan formatnya CSV atau Excel (.xlsx).")
         return
 
     problems, warnings = inference.check_features(df, stats)

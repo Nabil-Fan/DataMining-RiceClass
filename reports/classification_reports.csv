@@ -1,0 +1,17 @@
+Algorithm,Class,Precision,Recall,F1,Support
+Decision Tree,Cammeo,0.8919,0.911,0.9014,326
+Decision Tree,Osmancik,0.9324,0.9174,0.9249,436
+Decision Tree,macro avg,0.9121,0.9142,0.9131,762
+Decision Tree,weighted avg,0.9151,0.9147,0.9148,762
+Random Forest,Cammeo,0.9226,0.8773,0.8994,326
+Random Forest,Osmancik,0.9115,0.945,0.9279,436
+Random Forest,macro avg,0.917,0.9111,0.9136,762
+Random Forest,weighted avg,0.9162,0.916,0.9157,762
+KNN,Cammeo,0.9108,0.8773,0.8938,326
+KNN,Osmancik,0.9107,0.9358,0.9231,436
+KNN,macro avg,0.9108,0.9065,0.9084,762
+KNN,weighted avg,0.9108,0.9108,0.9105,762
+Gaussian Naive Bayes,Cammeo,0.902,0.8466,0.8734,326
+Gaussian Naive Bayes,Osmancik,0.8904,0.9312,0.9103,436
+Gaussian Naive Bayes,macro avg,0.8962,0.8889,0.8919,762
+Gaussian Naive Bayes,weighted avg,0.8953,0.895,0.8945,762

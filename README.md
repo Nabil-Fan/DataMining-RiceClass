@@ -60,7 +60,7 @@ tests/               unit test
 
 ## Prototype
 
-Halaman **Prediksi** (input satu sampel dengan contoh dari data uji, atau unggah CSV), **Evaluasi Model**, dan **Dataset**.
+Halaman **Prediksi** (input satu sampel dengan contoh dari data uji, atau unggah CSV/Excel), **Evaluasi Model**, dan **Dataset**.
 
 Input aplikasi adalah tujuh nilai morfologi hasil ekstraksi citra (satuan piksel), bukan foto beras. Model hanya mengenali dua varietas dalam dataset.
 

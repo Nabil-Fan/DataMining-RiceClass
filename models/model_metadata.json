@@ -1,0 +1,126 @@
+{
+  "trained_at": "2026-11-28T07:26:40+00:00",
+  "sklearn_version": "1.9.1",
+  "random_state": 42,
+  "features": [
+    "Area",
+    "Perimeter",
+    "Major_Axis_Length",
+    "Minor_Axis_Length",
+    "Eccentricity",
+    "Convex_Area",
+    "Extent"
+  ],
+  "classes": [
+    "Cammeo",
+    "Osmancik"
+  ],
+  "positive_class": "Cammeo",
+  "best_model": "KNN",
+  "best_params": {
+    "metric": "euclidean",
+    "n_neighbors": 31,
+    "weights": "uniform"
+  },
+  "selection_metric": "CV_F1_Macro_Tuned",
+  "metrics": {
+    "CV_F1_Macro_Tuned": 0.9286,
+    "CV_F1_Std": 0.0101,
+    "Test_Accuracy": 0.9108,
+    "Test_Precision_Macro": 0.9108,
+    "Test_Recall_Macro": 0.9065,
+    "Test_F1_Macro": 0.9084,
+    "Test_ROC_AUC": 0.9718
+  },
+  "dataset": {
+    "n_total": 3810,
+    "n_train": 3048,
+    "n_test": 762,
+    "class_counts": {
+      "Cammeo": 1630,
+      "Osmancik": 2180
+    },
+    "class_share": {
+      "Cammeo": 0.4278,
+      "Osmancik": 0.5722
+    },
+    "train_class_counts": {
+      "Osmancik": 1744,
+      "Cammeo": 1304
+    },
+    "test_class_counts": {
+      "Osmancik": 436,
+      "Cammeo": 326
+    }
+  },
+  "data_quality": {
+    "n_rows": 3810,
+    "n_columns": 8,
+    "missing_total": 0,
+    "duplicate_rows": 0,
+    "class_counts": {
+      "Cammeo": 1630,
+      "Osmancik": 2180
+    },
+    "class_share": {
+      "Cammeo": 0.4278,
+      "Osmancik": 0.5722
+    },
+    "rule_violations": {
+      "nonpositive_size": 0,
+      "eccentricity_out_of_range": 0,
+      "extent_out_of_range": 0,
+      "convex_area_below_area": 0,
+      "minor_axis_above_major_axis": 0
+    },
+    "rows_before": 3810,
+    "dropped_missing": 0,
+    "dropped_invalid": 0,
+    "dropped_duplicates": 0,
+    "rows_after": 3810
+  },
+  "feature_stats": {
+    "Area": {
+      "min": 7551.0,
+      "max": 18913.0,
+      "mean": 12678.704724409448,
+      "median": 12449.0
+    },
+    "Perimeter": {
+      "min": 359.1000061035156,
+      "max": 548.4459838867188,
+      "mean": 454.37451945828013,
+      "median": 449.1079864501953
+    },
+    "Major_Axis_Length": {
+      "min": 145.26446533203125,
+      "max": 239.010498046875,
+      "mean": 188.763315516194,
+      "median": 185.91544342041016
+    },
+    "Minor_Axis_Length": {
+      "min": 59.532405853271484,
+      "max": 107.54244995117188,
+      "mean": 86.40006940446187,
+      "median": 86.50457000732422
+    },
+    "Eccentricity": {
+      "min": 0.7772325873374939,
+      "max": 0.9480069279670715,
+      "mean": 0.8865731820425024,
+      "median": 0.8888247609138489
+    },
+    "Convex_Area": {
+      "min": 7723.0,
+      "max": 19099.0,
+      "mean": 12964.529855643044,
+      "median": 12740.5
+    },
+    "Extent": {
+      "min": 0.49807536602020264,
+      "max": 0.8610495328903198,
+      "mean": 0.6624434348440232,
+      "median": 0.6467204988002777
+    }
+  }
+}
