@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -63,3 +64,22 @@ def test_empty_frame(fitted):
     _, stats, _ = fitted
     problems, _ = inference.check_features(pd.DataFrame(columns=config.FEATURES), stats)
     assert problems
+
+
+@pytest.mark.parametrize("bad_value", [np.inf, -np.inf])
+def test_check_features_blocks_infinite_values(fitted, bad_value):
+    _, stats, X_test = fitted
+    bad = X_test.head(3).copy()
+    bad.iloc[1, bad.columns.get_loc("Perimeter")] = bad_value
+    problems, _ = inference.check_features(bad, stats)
+    assert problems
+    assert "tak hingga" in problems[0]
+    assert "baris ke-2" in problems[0]
+
+
+def test_predict_refuses_infinite_values(fitted):
+    model, _, X_test = fitted
+    bad = X_test.head(2).copy()
+    bad.iloc[0, bad.columns.get_loc("Area")] = np.inf
+    with pytest.raises(ValueError):
+        inference.predict(model, bad)

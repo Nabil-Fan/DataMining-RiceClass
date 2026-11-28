@@ -15,12 +15,12 @@ PALETTE = {"Cammeo": "#4C78A8", "Osmancik": "#F58518"}
 
 INPUT_SPEC = {
     "Area": ("Area (piksel)", "%.0f", 1.0),
-    "Perimeter": ("Perimeter", "%.4f", 1.0),
-    "Major_Axis_Length": ("Major Axis Length", "%.4f", 1.0),
-    "Minor_Axis_Length": ("Minor Axis Length", "%.4f", 1.0),
-    "Eccentricity": ("Eccentricity (0-1)", "%.6f", 0.01),
+    "Perimeter": ("Perimeter (piksel)", "%.4f", 1.0),
+    "Major_Axis_Length": ("Major Axis Length (piksel)", "%.4f", 1.0),
+    "Minor_Axis_Length": ("Minor Axis Length (piksel)", "%.4f", 1.0),
+    "Eccentricity": ("Eccentricity (rasio 0-1)", "%.6f", 0.01),
     "Convex_Area": ("Convex Area (piksel)", "%.0f", 1.0),
-    "Extent": ("Extent (0-1)", "%.6f", 0.01),
+    "Extent": ("Extent (rasio 0-1)", "%.6f", 0.01),
 }
 
 FIGURES = [
@@ -116,7 +116,10 @@ def single_sample_tab(model, stats: dict) -> None:
         for label in model.classes_:
             p = float(result[f"Prob_{label}"])
             st.progress(p, text=f"{label}: {p:.1%}")
-        st.caption("Probabilitas merupakan estimasi model, bukan jaminan kebenaran.")
+        st.caption(
+            "Probabilitas merupakan estimasi model yang belum dikalibrasi, bukan jaminan "
+            "kebenaran. Pada KNN, nilai ini pada dasarnya proporsi tetangga terdekat per kelas."
+        )
 
         ref = st.session_state.get("sample_ref")
         current = [values[f] for f in config.FEATURES]
@@ -166,7 +169,7 @@ def batch_tab(model, stats: dict) -> None:
         match = (result[config.TARGET] == result["Predicted_Class"]).mean()
         st.metric("Kesesuaian dengan kolom Class pada file", f"{match:.2%}")
 
-    st.dataframe(result, use_container_width=True)
+    st.dataframe(result)
     st.download_button(
         "Unduh hasil prediksi", result.to_csv(index=False), "hasil_prediksi.csv", "text/csv"
     )
@@ -175,8 +178,9 @@ def batch_tab(model, stats: dict) -> None:
 def page_prediction(model, meta: dict) -> None:
     st.title("Prediksi Varietas Beras")
     st.caption(
-        "Input berupa tujuh nilai morfologi hasil ekstraksi citra (satuan piksel), "
-        "bukan foto beras."
+        "Input berupa tujuh fitur morfologi hasil ekstraksi citra, bukan foto beras. "
+        "Fitur ukuran (Area, Perimeter, panjang sumbu, Convex Area) berbasis piksel, "
+        "sedangkan Eccentricity dan Extent merupakan rasio tanpa satuan."
     )
     tab_single, tab_batch = st.tabs(["Satu sampel", "Unggah CSV"])
     with tab_single:
@@ -191,21 +195,33 @@ def page_evaluation(meta: dict) -> None:
     metrics = meta["metrics"]
 
     st.subheader(f"Model terpilih: {meta['best_model']}")
-    columns = st.columns(5)
+    columns = st.columns(6)
     columns[0].metric("CV F1 macro", f"{metrics['CV_F1_Macro_Tuned']:.4f}")
-    columns[1].metric("Accuracy (uji)", f"{metrics['Test_Accuracy']:.4f}")
-    columns[2].metric("Precision macro (uji)", f"{metrics['Test_Precision_Macro']:.4f}")
-    columns[3].metric("Recall macro (uji)", f"{metrics['Test_Recall_Macro']:.4f}")
-    columns[4].metric("F1 macro (uji)", f"{metrics['Test_F1_Macro']:.4f}")
+    columns[1].metric("Std CV F1", f"{metrics['CV_F1_Std']:.4f}")
+    columns[2].metric("Accuracy (uji)", f"{metrics['Test_Accuracy']:.4f}")
+    columns[3].metric("Precision macro (uji)", f"{metrics['Test_Precision_Macro']:.4f}")
+    columns[4].metric("Recall macro (uji)", f"{metrics['Test_Recall_Macro']:.4f}")
+    columns[5].metric("F1 macro (uji)", f"{metrics['Test_F1_Macro']:.4f}")
     st.caption(
         "Model dipilih berdasarkan CV F1 macro pada data latih. "
         "Data uji hanya digunakan untuk evaluasi akhir."
     )
+    if "Within_1_Std_Of_Best" in results.columns:
+        close = results.loc[
+            results["Within_1_Std_Of_Best"] & ~results["Selected"], "Algorithm"
+        ].tolist()
+        if close:
+            st.info(
+                f"Selisih CV F1 antara {meta['best_model']} dan {', '.join(close)} berada dalam "
+                f"satu standar deviasi antar-fold ({metrics['CV_F1_Std']:.4f}). Perbedaan "
+                "tersebut kecil, sehingga model-model ini sebaiknya dibaca setara pada data "
+                "latih; urutan hasil pada data uji dapat berbeda."
+            )
 
     st.subheader("Perbandingan algoritma")
-    st.dataframe(results.drop(columns=["Best_Params"]), use_container_width=True, hide_index=True)
+    st.dataframe(results.drop(columns=["Best_Params"]), hide_index=True)
     with st.expander("Parameter terbaik hasil tuning"):
-        st.dataframe(results[["Algorithm", "Best_Params"]], use_container_width=True, hide_index=True)
+        st.dataframe(results[["Algorithm", "Best_Params"]], hide_index=True)
 
     available = [(t, n) for t, n in FIGURES if (config.FIGURES_DIR / n).exists()]
     if available:
@@ -219,7 +235,6 @@ def page_evaluation(meta: dict) -> None:
     reports = get_csv(str(config.CLASS_REPORT_PATH))
     st.dataframe(
         reports[reports["Algorithm"] == name].drop(columns=["Algorithm"]),
-        use_container_width=True,
         hide_index=True,
     )
     matrix = pd.DataFrame(
@@ -227,7 +242,7 @@ def page_evaluation(meta: dict) -> None:
         index=[f"Aktual {c}" for c in config.CLASSES],
         columns=[f"Prediksi {c}" for c in config.CLASSES],
     )
-    st.dataframe(matrix, use_container_width=True)
+    st.dataframe(matrix)
 
 
 def page_dataset(meta: dict) -> None:
@@ -252,7 +267,7 @@ def page_dataset(meta: dict) -> None:
         share = (counts / counts.sum()).rename("Proporsi").to_frame()
         share["Jumlah"] = counts
         share["Proporsi"] = share["Proporsi"].map("{:.2%}".format)
-        st.dataframe(share, use_container_width=True)
+        st.dataframe(share)
 
     st.subheader("Distribusi fitur per kelas")
     feature = st.selectbox("Fitur", config.FEATURES)
@@ -267,7 +282,6 @@ def page_dataset(meta: dict) -> None:
     st.subheader("Rata-rata fitur per kelas")
     st.dataframe(
         df.groupby(config.TARGET)[config.FEATURES].mean().T.round(3),
-        use_container_width=True,
     )
 
     st.subheader("Korelasi antarfitur")
@@ -278,13 +292,14 @@ def page_dataset(meta: dict) -> None:
     plt.close(fig)
 
     st.subheader("Contoh data")
-    st.dataframe(df.head(10), use_container_width=True, hide_index=True)
+    st.dataframe(df.head(10), hide_index=True)
 
     st.subheader("Sumber dan batasan")
     st.markdown(
         "Dataset *Rice (Cammeo and Osmancik)*, UCI Machine Learning Repository "
         "(Cinar & Koklu, 2019). Fitur diekstrak dari citra biji beras yang diambil dalam kondisi "
-        "terkontrol; satuan Area dan Convex Area adalah piksel. Model hanya dilatih untuk dua "
+        "terkontrol; fitur ukuran berbasis piksel, sedangkan Eccentricity dan Extent adalah rasio "
+        "tanpa satuan. Model hanya dilatih untuk dua "
         "varietas ini dan tidak dapat mengenali varietas lain."
     )
 

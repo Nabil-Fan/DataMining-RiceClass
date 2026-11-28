@@ -1,5 +1,5 @@
-Algorithm,CV_F1_Macro_Baseline,CV_F1_Macro_Tuned,CV_F1_Std,CV_Accuracy_Tuned,Test_Accuracy,Test_Precision_Macro,Test_Recall_Macro,Test_F1_Macro,Test_F1_Weighted,Test_Balanced_Accuracy,Test_ROC_AUC,Tuning_Seconds,Best_Params,Selected
-Decision Tree,0.8844,0.9275,0.01,0.9288,0.9147,0.9121,0.9142,0.9131,0.9148,0.9142,0.9641,3.9046,"{""criterion"": ""entropy"", ""max_depth"": 2, ""min_samples_leaf"": 1, ""min_samples_split"": 2}",False
-Random Forest,0.9205,0.9256,0.009,0.9272,0.916,0.917,0.9111,0.9136,0.9157,0.9111,0.974,11.9398,"{""max_depth"": 16, ""max_features"": ""sqrt"", ""min_samples_leaf"": 4, ""n_estimators"": 300}",False
-KNN,0.925,0.9286,0.0101,0.9301,0.9108,0.9108,0.9065,0.9084,0.9105,0.9065,0.9718,0.5052,"{""metric"": ""euclidean"", ""n_neighbors"": 31, ""weights"": ""uniform""}",True
-Gaussian Naive Bayes,0.9212,0.9212,0.0091,0.9229,0.895,0.8962,0.8889,0.8919,0.8945,0.8889,0.9674,0.1204,"{""var_smoothing"": 1e-09}",False
+Algorithm,CV_F1_Macro_Baseline,CV_F1_Macro_Tuned,CV_F1_Std,CV_Accuracy_Tuned,Test_Accuracy,Test_Precision_Macro,Test_Recall_Macro,Test_F1_Macro,Test_F1_Weighted,Test_Balanced_Accuracy,Test_ROC_AUC,Tuning_Seconds,Best_Params,CV_F1_Gap_To_Best,Within_1_Std_Of_Best,Selected
+Decision Tree,0.8844,0.9275,0.01,0.9288,0.9147,0.9121,0.9142,0.9131,0.9148,0.9142,0.9641,4.8283,"{""criterion"": ""entropy"", ""max_depth"": 2, ""min_samples_leaf"": 1, ""min_samples_split"": 2}",0.0011,True,False
+Random Forest,0.9205,0.9256,0.009,0.9272,0.916,0.917,0.9111,0.9136,0.9157,0.9111,0.974,14.2525,"{""max_depth"": 16, ""max_features"": ""sqrt"", ""min_samples_leaf"": 4, ""n_estimators"": 300}",0.0031,True,False
+KNN,0.925,0.9286,0.0101,0.9301,0.9108,0.9108,0.9065,0.9084,0.9105,0.9065,0.9718,0.4961,"{""metric"": ""euclidean"", ""n_neighbors"": 31, ""weights"": ""uniform""}",0.0,True,True
+Gaussian Naive Bayes,0.9212,0.9212,0.0091,0.9229,0.895,0.8962,0.8889,0.8919,0.8945,0.8889,0.9674,0.1077,"{""var_smoothing"": 1e-09}",0.0074,True,False

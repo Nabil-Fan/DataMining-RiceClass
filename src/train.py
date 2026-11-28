@@ -1,9 +1,12 @@
 import json
+import platform
 import time
 from datetime import datetime, timezone
 
 import joblib
+import numpy as np
 import pandas as pd
+import scipy
 import sklearn
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
 
@@ -21,6 +24,36 @@ def feature_stats(X: pd.DataFrame) -> dict:
         }
         for col in X.columns
     }
+
+
+def environment_info() -> dict:
+    """Versi runtime yang dipakai saat training, untuk dokumentasi reproduktibilitas."""
+    return {
+        "python": platform.python_version(),
+        "scikit-learn": sklearn.__version__,
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "scipy": scipy.__version__,
+        "joblib": joblib.__version__,
+    }
+
+
+def select_best(results: pd.DataFrame) -> tuple[str, pd.DataFrame]:
+    """Pilih model berdasarkan CV F1 macro (tie-break: CV accuracy).
+
+    Menambahkan selisih CV F1 terhadap model terbaik dan penanda apakah selisih itu
+    masih berada dalam satu standar deviasi antar-fold model terbaik. Penanda ini
+    heuristik untuk membaca apakah perbedaan antar model cukup berarti; bukan uji statistik.
+    """
+    ordered = results.sort_values(
+        ["CV_F1_Macro_Tuned", "CV_Accuracy_Tuned"], ascending=False
+    )
+    best = ordered.iloc[0]
+    out = results.copy()
+    out["CV_F1_Gap_To_Best"] = best["CV_F1_Macro_Tuned"] - out["CV_F1_Macro_Tuned"]
+    out["Within_1_Std_Of_Best"] = out["CV_F1_Gap_To_Best"] <= best["CV_F1_Std"]
+    out["Selected"] = out["Algorithm"] == best["Algorithm"]
+    return str(best["Algorithm"]), out
 
 
 def run() -> None:
@@ -100,10 +133,7 @@ def run() -> None:
         )
 
     results = pd.DataFrame(rows)
-    selected = results.sort_values(
-        ["CV_F1_Macro_Tuned", "CV_Accuracy_Tuned"], ascending=False
-    ).iloc[0]["Algorithm"]
-    results["Selected"] = results["Algorithm"] == selected
+    selected, results = select_best(results)
     results = results.round(4)
 
     results.to_csv(config.RESULTS_PATH, index=False)
@@ -123,6 +153,7 @@ def run() -> None:
     metadata = {
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sklearn_version": sklearn.__version__,
+        "environment": environment_info(),
         "random_state": config.RANDOM_STATE,
         "features": config.FEATURES,
         "classes": list(fitted[selected].classes_),
@@ -158,11 +189,20 @@ def run() -> None:
 
     print("\nRingkasan hasil (data uji):")
     summary = results[
-        ["Algorithm", "CV_F1_Macro_Tuned", "Test_Accuracy", "Test_Precision_Macro",
-         "Test_Recall_Macro", "Test_F1_Macro", "Test_ROC_AUC"]
+        ["Algorithm", "CV_F1_Macro_Tuned", "CV_F1_Std", "Test_Accuracy",
+         "Test_Precision_Macro", "Test_Recall_Macro", "Test_F1_Macro", "Test_ROC_AUC"]
     ]
     print(summary.to_string(index=False))
     print(f"\nModel terpilih (berdasarkan CV F1 macro): {selected}")
+    close = results.loc[
+        results["Within_1_Std_Of_Best"] & ~results["Selected"], "Algorithm"
+    ].tolist()
+    if close:
+        print(
+            f"Model dengan CV F1 dalam 1 std ({best_row['CV_F1_Std']:.4f}) dari {selected}: "
+            f"{', '.join(close)}. Selisih CV F1 dengan model terpilih kecil dan tidak perlu "
+            "dibaca sebagai keunggulan tegas."
+        )
     print(f"Model disimpan di {config.MODEL_PATH.relative_to(config.ROOT)}")
 
 

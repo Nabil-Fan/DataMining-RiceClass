@@ -1,6 +1,7 @@
 import json
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from src import config
@@ -49,11 +50,11 @@ def check_features(df: pd.DataFrame, stats: dict | None = None) -> tuple[list[st
     df = df[config.FEATURES].reset_index(drop=True)
     numeric = df.apply(pd.to_numeric, errors="coerce")
 
-    invalid = numeric.isna().any(axis=1)
+    invalid = numeric.isna().any(axis=1) | np.isinf(numeric).any(axis=1)
     if invalid.any():
         problems.append(
-            f"{int(invalid.sum())} baris berisi nilai kosong atau bukan angka "
-            f"(baris ke-{_rows(invalid)})."
+            f"{int(invalid.sum())} baris berisi nilai kosong, tak hingga (inf), "
+            f"atau bukan angka (baris ke-{_rows(invalid)})."
         )
         return problems, warnings
 
@@ -85,9 +86,26 @@ def check_features(df: pd.DataFrame, stats: dict | None = None) -> tuple[list[st
 
 def predict(model, df: pd.DataFrame) -> pd.DataFrame:
     X = df[config.FEATURES].apply(pd.to_numeric)
+    if not np.isfinite(X.to_numpy(dtype=float)).all():
+        raise ValueError(
+            "Input berisi nilai kosong atau tak hingga; jalankan check_features() terlebih dahulu."
+        )
     out = df.copy()
     out["Predicted_Class"] = model.predict(X)
     probabilities = model.predict_proba(X)
     for i, label in enumerate(model.classes_):
         out[f"Prob_{label}"] = probabilities[:, i]
     return out
+
+
+if __name__ == "__main__":
+    import sys
+
+    absent = missing_artifacts()
+    if absent:
+        print("Artefak hasil training belum lengkap:")
+        for name in absent:
+            print(f"  - {name}")
+        print("\nJalankan: python -m src.train")
+        sys.exit(1)
+    print("Semua artefak hasil training tersedia.")

@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -45,3 +46,14 @@ def test_split_is_stratified_and_disjoint(rice_df):
     share_all = (rice_df[config.TARGET] == "Cammeo").mean()
     assert abs((y_test == "Cammeo").mean() - share_all) < 0.01
     assert list(X_train.columns) == config.FEATURES
+
+
+def test_infinite_values_are_treated_as_missing_and_dropped(rice_df):
+    df = rice_df.copy()
+    df.loc[0, "Area"] = np.inf
+    df.loc[1, "Extent"] = -np.inf
+    standardized = preprocess.standardize(df)
+    assert standardized[config.FEATURES].isna().sum().sum() == 2
+    cleaned, log = preprocess.clean_dataset(standardized)
+    assert log["dropped_missing"] == 2
+    assert np.isfinite(cleaned[config.FEATURES].to_numpy()).all()

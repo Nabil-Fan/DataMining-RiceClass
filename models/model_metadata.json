@@ -1,6 +1,14 @@
 {
-  "trained_at": "2026-11-28T07:26:40+00:00",
+  "trained_at": "2026-11-28T08:37:44+00:00",
   "sklearn_version": "1.9.1",
+  "environment": {
+    "python": "3.14.6",
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.4",
+    "pandas": "3.0.6",
+    "scipy": "1.18.0",
+    "joblib": "1.5.3"
+  },
   "random_state": 42,
   "features": [
     "Area",

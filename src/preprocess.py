@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from scipy.io import arff
 from sklearn.model_selection import train_test_split
@@ -70,6 +71,9 @@ def standardize(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df[config.FEATURES + [config.TARGET]].copy()
     df[config.FEATURES] = df[config.FEATURES].apply(pd.to_numeric, errors="coerce")
+    # Nilai tak hingga bukan hasil pengukuran yang valid; perlakukan sebagai missing
+    # agar ikut terbuang pada clean_dataset().
+    df[config.FEATURES] = df[config.FEATURES].replace([np.inf, -np.inf], np.nan)
     df[config.TARGET] = df[config.TARGET].astype("string").str.strip()
 
     unknown = set(df[config.TARGET].dropna().unique()) - set(config.CLASSES)

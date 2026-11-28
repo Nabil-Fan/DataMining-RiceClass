@@ -17,10 +17,11 @@ Unduh `Rice_Cammeo_Osmancik.arff` dari halaman UCI dan simpan di `data/raw/`. Ji
 ## Menjalankan
 
 ```bash
-python -m src.eda        # statistik dan grafik EDA
-python -m src.train      # preprocessing, tuning, evaluasi, simpan model
-streamlit run app.py     # prototype
-pytest                   # unit test
+python -m src.eda              # statistik dan grafik EDA
+python -m src.train            # preprocessing, tuning, evaluasi, simpan model
+python -m src.inference        # cek apakah semua artefak hasil training sudah ada
+streamlit run app.py           # prototype
+python -m pytest               # unit test
 ```
 
 `src.train` menghasilkan:
@@ -42,6 +43,8 @@ pytest                   # unit test
 - Tiap algoritma dievaluasi dengan baseline 5-fold CV, lalu `GridSearchCV` (Stratified 5-fold, skor F1 macro) pada data latih saja.
 - Model terbaik dipilih berdasarkan CV F1 macro. Data uji dipakai satu kali untuk evaluasi akhir dan tidak memengaruhi pemilihan.
 - Metrik: accuracy, precision, recall, F1 (macro dan weighted), balanced accuracy, ROC-AUC, confusion matrix.
+- `model_results.csv` memuat `CV_F1_Std` (standar deviasi F1 antar-fold), `CV_F1_Gap_To_Best` (selisih CV F1 dengan model terpilih), dan `Within_1_Std_Of_Best`. Kolom terakhir adalah penanda heuristik: model yang selisihnya masih di dalam satu std fold sebaiknya dibaca setara pada data latih, bukan "kalah".
+- Nilai tak hingga (`inf`) diperlakukan sebagai missing saat cleaning dan ditolak oleh validasi input aplikasi.
 
 ## Struktur
 
@@ -62,7 +65,30 @@ tests/               unit test
 
 Halaman **Prediksi** (input satu sampel dengan contoh dari data uji, atau unggah CSV/Excel), **Evaluasi Model**, dan **Dataset**.
 
-Input aplikasi adalah tujuh nilai morfologi hasil ekstraksi citra (satuan piksel), bukan foto beras. Model hanya mengenali dua varietas dalam dataset.
+Input aplikasi adalah tujuh fitur morfologi hasil ekstraksi citra, bukan foto beras. Fitur ukuran (Area, Perimeter, Major/Minor Axis Length, Convex Area) berbasis piksel; Eccentricity dan Extent adalah rasio tanpa satuan. Model hanya mengenali dua varietas dalam dataset.
+
+## Reproduktibilitas
+
+`requirements.txt` hanya menetapkan versi minimum. Untuk mengunci lingkungan yang benar-benar dipakai saat training:
+
+```bash
+pip freeze > requirements-lock.txt
+```
+
+Sertakan `requirements-lock.txt` di repository. Versi Python, scikit-learn, NumPy, pandas, SciPy, dan joblib yang dipakai saat training juga dicatat otomatis pada `models/model_metadata.json` (kunci `environment`). Seed acak ditetapkan di `src/config.py` (`RANDOM_STATE = 42`).
+
+## Sebelum mengumpulkan / membagikan proyek
+
+Folder `models/`, `reports/`, dan `data/processed/` hanya terisi setelah `python -m src.train` dijalankan. Urutan yang disarankan sebelum membuat ZIP atau push final:
+
+```bash
+python -m src.eda
+python -m src.train
+python -m src.inference     # harus menampilkan "Semua artefak hasil training tersedia."
+python -m pytest
+```
+
+Dataset asli (`data/raw/Rice_Cammeo_Osmancik.arff`) juga sebaiknya ikut disertakan agar hasil dapat direproduksi tanpa koneksi ke UCI.
 
 ## Catatan
 
