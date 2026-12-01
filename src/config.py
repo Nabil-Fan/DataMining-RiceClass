@@ -11,7 +11,7 @@ FIGURES_DIR = REPORTS_DIR / "figures"
 RAW_ARFF = RAW_DIR / "Rice_Cammeo_Osmancik.arff"
 RAW_CSV = RAW_DIR / "Rice_Cammeo_Osmancik.csv"
 CLEAN_CSV = PROCESSED_DIR / "rice_clean.csv"
-TEST_CSV = PROCESSED_DIR / "rice_test.csv"
+DEMO_CSV = PROCESSED_DIR / "rice_demo.csv"
 
 MODEL_PATH = MODELS_DIR / "best_model.joblib"
 METADATA_PATH = MODELS_DIR / "model_metadata.json"

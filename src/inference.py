@@ -14,7 +14,7 @@ REQUIRED_ARTIFACTS = (
     config.CLASS_REPORT_PATH,
     config.CONFUSION_PATH,
     config.CLEAN_CSV,
-    config.TEST_CSV,
+    config.DEMO_CSV,
 )
 
 

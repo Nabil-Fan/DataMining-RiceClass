@@ -24,10 +24,8 @@ from src import config
 sns.set_theme(style="whitegrid")
 
 METRIC_COLUMNS = [
-    "Test_Accuracy",
-    "Test_Precision_Macro",
-    "Test_Recall_Macro",
-    "Test_F1_Macro",
+    "Nested_CV_F1_Macro",
+    "Nested_CV_Accuracy",
 ]
 
 
@@ -109,10 +107,8 @@ def plot_confusion_matrices(matrices: dict, path: Path) -> None:
 
 def plot_model_comparison(results: pd.DataFrame, path: Path) -> None:
     labels = {
-        "Test_Accuracy": "Accuracy",
-        "Test_Precision_Macro": "Precision (macro)",
-        "Test_Recall_Macro": "Recall (macro)",
-        "Test_F1_Macro": "F1 (macro)",
+        "Nested_CV_F1_Macro": "F1 macro",
+        "Nested_CV_Accuracy": "Accuracy",
     }
     long = (
         results[["Algorithm"] + METRIC_COLUMNS]
@@ -126,8 +122,8 @@ def plot_model_comparison(results: pd.DataFrame, path: Path) -> None:
     upper = min(1.0, np.ceil((long["Score"].max() + 0.01) * 100) / 100)
     ax.set_ylim(lower, upper)
     ax.set_xlabel("")
-    ax.set_ylabel("Skor pada data uji (sumbu y dipotong)")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=4, frameon=False)
+    ax.set_ylabel("Skor pada outer fold nested CV")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.08), ncol=2, frameon=False)
     for container in ax.containers:
         ax.bar_label(container, fmt="%.3f", fontsize=7, padding=2)
     _save(fig, path)
