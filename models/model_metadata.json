@@ -1,13 +1,13 @@
 {
-  "trained_at": "2026-11-28T08:37:44+00:00",
+  "trained_at": "2026-12-01T14:04:39+00:00",
   "sklearn_version": "1.9.1",
   "environment": {
-    "python": "3.14.6",
+    "python": "3.14.4",
     "scikit-learn": "1.9.1",
-    "numpy": "2.5.4",
-    "pandas": "3.0.6",
-    "scipy": "1.18.0",
-    "joblib": "1.5.3"
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "joblib": "1.6.0"
   },
   "random_state": 42,
   "features": [
@@ -31,9 +31,29 @@
     "weights": "uniform"
   },
   "selection_metric": "CV_F1_Macro_Tuned",
+  "nested_cv": {
+    "outer_folds": 5,
+    "selection_f1_macro_mean": 0.9255614059328445,
+    "selection_f1_macro_std": 0.00949525155619243,
+    "selection_accuracy_mean": 0.9271614309941049,
+    "fold_selected_models": [
+      "Random Forest",
+      "Decision Tree",
+      "KNN",
+      "KNN",
+      "Random Forest"
+    ]
+  },
+  "data_provenance": {
+    "source_file": "Rice_Cammeo_Osmancik.arff",
+    "source_sha256": "1af97883100c89de2ea2972f7a28d428f4f1c14711a61defc0b0569e9eb65665"
+  },
   "metrics": {
     "CV_F1_Macro_Tuned": 0.9286,
     "CV_F1_Std": 0.0101,
+    "Nested_CV_F1_Macro": 0.926,
+    "Nested_CV_F1_Std": 0.0105,
+    "Nested_CV_Accuracy": 0.9275,
     "Test_Accuracy": 0.9108,
     "Test_Precision_Macro": 0.9108,
     "Test_Recall_Macro": 0.9065,

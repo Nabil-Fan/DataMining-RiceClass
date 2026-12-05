@@ -1,6 +1,8 @@
+import hashlib
 import json
 import platform
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
 
 import joblib
@@ -8,6 +10,7 @@ import numpy as np
 import pandas as pd
 import scipy
 import sklearn
+from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_validate
 
 from src import config, evaluate, preprocess
@@ -40,20 +43,95 @@ def environment_info() -> dict:
 
 def select_best(results: pd.DataFrame) -> tuple[str, pd.DataFrame]:
     """Pilih model berdasarkan CV F1 macro (tie-break: CV accuracy).
-
-    Menambahkan selisih CV F1 terhadap model terbaik dan penanda apakah selisih itu
-    masih berada dalam satu standar deviasi antar-fold model terbaik. Penanda ini
-    heuristik untuk membaca apakah perbedaan antar model cukup berarti; bukan uji statistik.
     """
     ordered = results.sort_values(
         ["CV_F1_Macro_Tuned", "CV_Accuracy_Tuned"], ascending=False
     )
     best = ordered.iloc[0]
     out = results.copy()
-    out["CV_F1_Gap_To_Best"] = best["CV_F1_Macro_Tuned"] - out["CV_F1_Macro_Tuned"]
-    out["Within_1_Std_Of_Best"] = out["CV_F1_Gap_To_Best"] <= best["CV_F1_Std"]
     out["Selected"] = out["Algorithm"] == best["Algorithm"]
     return str(best["Algorithm"]), out
+
+
+def nested_cv_evaluate(
+    X: pd.DataFrame, y: pd.Series, candidates: dict
+) -> tuple[dict, dict]:
+    """Estimate tuned candidate and model-selection performance with nested CV."""
+    outer_cv = StratifiedKFold(
+        n_splits=config.CV_FOLDS, shuffle=True, random_state=config.RANDOM_STATE
+    )
+    candidate_scores = defaultdict(list)
+    selected_scores = []
+    selected_models = []
+
+    for fold, (train_idx, valid_idx) in enumerate(outer_cv.split(X, y)):
+        X_outer_train, X_outer_valid = X.iloc[train_idx], X.iloc[valid_idx]
+        y_outer_train, y_outer_valid = y.iloc[train_idx], y.iloc[valid_idx]
+        inner_cv = StratifiedKFold(
+            n_splits=config.CV_FOLDS,
+            shuffle=True,
+            random_state=config.RANDOM_STATE + fold + 1,
+        )
+        searches = {}
+
+        for name, spec in candidates.items():
+            search = GridSearchCV(
+                spec["pipeline"],
+                spec["param_grid"],
+                cv=inner_cv,
+                scoring={"f1_macro": "f1_macro", "accuracy": "accuracy"},
+                refit="f1_macro",
+                n_jobs=-1,
+            )
+            search.fit(X_outer_train, y_outer_train)
+            searches[name] = search
+            prediction = search.best_estimator_.predict(X_outer_valid)
+            candidate_scores[name].append(
+                {
+                    "f1_macro": f1_score(y_outer_valid, prediction, average="macro"),
+                    "accuracy": accuracy_score(y_outer_valid, prediction),
+                }
+            )
+
+        selected_name, selected_search = max(
+            searches.items(),
+            key=lambda item: (
+                item[1].best_score_,
+                item[1].cv_results_["mean_test_accuracy"][item[1].best_index_],
+            ),
+        )
+        selected_prediction = selected_search.best_estimator_.predict(X_outer_valid)
+        selected_models.append(selected_name)
+        selected_scores.append(
+            {
+                "f1_macro": f1_score(
+                    y_outer_valid, selected_prediction, average="macro"
+                ),
+                "accuracy": accuracy_score(y_outer_valid, selected_prediction),
+            }
+        )
+
+    by_candidate = {
+        name: {
+            "f1_macro_mean": float(np.mean([score["f1_macro"] for score in scores])),
+            "f1_macro_std": float(np.std([score["f1_macro"] for score in scores], ddof=1)),
+            "accuracy_mean": float(np.mean([score["accuracy"] for score in scores])),
+        }
+        for name, scores in candidate_scores.items()
+    }
+    selection = {
+        "f1_macro_mean": float(
+            np.mean([score["f1_macro"] for score in selected_scores])
+        ),
+        "f1_macro_std": float(
+            np.std([score["f1_macro"] for score in selected_scores], ddof=1)
+        ),
+        "accuracy_mean": float(
+            np.mean([score["accuracy"] for score in selected_scores])
+        ),
+        "fold_selected_models": selected_models,
+    }
+    return by_candidate, selection
 
 
 def run() -> None:
@@ -66,6 +144,10 @@ def run() -> None:
         directory.mkdir(parents=True, exist_ok=True)
 
     raw = preprocess.load_raw()
+    source_path = next(
+        path for path in (config.RAW_ARFF, config.RAW_CSV) if path.exists()
+    )
+    source_sha256 = hashlib.sha256(source_path.read_bytes()).hexdigest()
     quality = preprocess.quality_report(raw)
     df, clean_log = preprocess.clean_dataset(raw)
     df.to_csv(config.CLEAN_CSV, index=False)
@@ -76,7 +158,7 @@ def run() -> None:
     print(f"Setelah cleaning: {clean_log['rows_after']} baris\n")
 
     X_train, X_test, y_train, y_test = preprocess.split_data(df)
-    pd.concat([X_test, y_test], axis=1).to_csv(config.TEST_CSV, index=False)
+    pd.concat([X_train, y_train], axis=1).to_csv(config.DEMO_CSV, index=False)
     print(f"Train: {len(X_train)} | Test: {len(X_test)}\n")
 
     cv = StratifiedKFold(
@@ -85,6 +167,9 @@ def run() -> None:
     scoring = {"f1_macro": "f1_macro", "accuracy": "accuracy"}
 
     candidates = build_candidates()
+    nested_results, nested_selection = nested_cv_evaluate(
+        X_train, y_train, candidates
+    )
     fitted, rows, reports, matrices = {}, [], [], {}
 
     for name, spec in candidates.items():
@@ -106,7 +191,6 @@ def run() -> None:
 
         best = search.best_estimator_
         idx = search.best_index_
-        y_pred = best.predict(X_test)
 
         row = {
             "Algorithm": name,
@@ -114,7 +198,9 @@ def run() -> None:
             "CV_F1_Macro_Tuned": search.cv_results_["mean_test_f1_macro"][idx],
             "CV_F1_Std": search.cv_results_["std_test_f1_macro"][idx],
             "CV_Accuracy_Tuned": search.cv_results_["mean_test_accuracy"][idx],
-            **evaluate.compute_metrics(best, X_test, y_test),
+            "Nested_CV_F1_Macro": nested_results[name]["f1_macro_mean"],
+            "Nested_CV_F1_Std": nested_results[name]["f1_macro_std"],
+            "Nested_CV_Accuracy": nested_results[name]["accuracy_mean"],
             "Tuning_Seconds": elapsed,
             "Best_Params": json.dumps(
                 {k.replace("model__", ""): v for k, v in search.best_params_.items()},
@@ -123,17 +209,25 @@ def run() -> None:
         }
         rows.append(row)
         fitted[name] = best
+
+    results = pd.DataFrame(rows)
+    selected, results = select_best(results)
+
+    for name, model in fitted.items():
+        y_pred = model.predict(X_test)
+        metrics = evaluate.compute_metrics(model, X_test, y_test)
+        for metric, value in metrics.items():
+            results.loc[results["Algorithm"] == name, metric] = value
         reports.append(evaluate.class_report_table(name, y_test, y_pred))
         matrices[name] = evaluate.confusion(y_test, y_pred)
 
+        row = results.loc[results["Algorithm"] == name].iloc[0]
         print(
             f"{name:<22} CV F1 baseline {row['CV_F1_Macro_Baseline']:.4f} -> "
             f"tuned {row['CV_F1_Macro_Tuned']:.4f} | "
             f"test acc {row['Test_Accuracy']:.4f} | test F1 {row['Test_F1_Macro']:.4f}"
         )
 
-    results = pd.DataFrame(rows)
-    selected, results = select_best(results)
     results = results.round(4)
 
     results.to_csv(config.RESULTS_PATH, index=False)
@@ -161,11 +255,25 @@ def run() -> None:
         "best_model": selected,
         "best_params": json.loads(best_row["Best_Params"]),
         "selection_metric": "CV_F1_Macro_Tuned",
+        "nested_cv": {
+            "outer_folds": config.CV_FOLDS,
+            "selection_f1_macro_mean": nested_selection["f1_macro_mean"],
+            "selection_f1_macro_std": nested_selection["f1_macro_std"],
+            "selection_accuracy_mean": nested_selection["accuracy_mean"],
+            "fold_selected_models": nested_selection["fold_selected_models"],
+        },
+        "data_provenance": {
+            "source_file": source_path.name,
+            "source_sha256": source_sha256,
+        },
         "metrics": {
             k: float(best_row[k])
             for k in (
                 "CV_F1_Macro_Tuned",
                 "CV_F1_Std",
+                "Nested_CV_F1_Macro",
+                "Nested_CV_F1_Std",
+                "Nested_CV_Accuracy",
                 "Test_Accuracy",
                 "Test_Precision_Macro",
                 "Test_Recall_Macro",
@@ -189,20 +297,17 @@ def run() -> None:
 
     print("\nRingkasan hasil (data uji):")
     summary = results[
-        ["Algorithm", "CV_F1_Macro_Tuned", "CV_F1_Std", "Test_Accuracy",
-         "Test_Precision_Macro", "Test_Recall_Macro", "Test_F1_Macro", "Test_ROC_AUC"]
+        ["Algorithm", "CV_F1_Macro_Tuned", "CV_F1_Std", "Nested_CV_F1_Macro",
+         "Nested_CV_F1_Std", "Test_Accuracy", "Test_Precision_Macro",
+         "Test_Recall_Macro", "Test_F1_Macro", "Test_ROC_AUC"]
     ]
     print(summary.to_string(index=False))
     print(f"\nModel terpilih (berdasarkan CV F1 macro): {selected}")
-    close = results.loc[
-        results["Within_1_Std_Of_Best"] & ~results["Selected"], "Algorithm"
-    ].tolist()
-    if close:
-        print(
-            f"Model dengan CV F1 dalam 1 std ({best_row['CV_F1_Std']:.4f}) dari {selected}: "
-            f"{', '.join(close)}. Selisih CV F1 dengan model terpilih kecil dan tidak perlu "
-            "dibaca sebagai keunggulan tegas."
-        )
+    print(
+        "Nested CV untuk proses seleksi model: "
+        f"F1 macro {nested_selection['f1_macro_mean']:.4f} "
+        f"+/- {nested_selection['f1_macro_std']:.4f}"
+    )
     print(f"Model disimpan di {config.MODEL_PATH.relative_to(config.ROOT)}")
 
 

@@ -34,16 +34,17 @@ python -m pytest               # unit test
 | `reports/classification_reports.csv` | Precision, recall, F1 per kelas |
 | `reports/confusion_matrices.json` | Confusion matrix tiap algoritma |
 | `reports/figures/` | Grafik EDA dan evaluasi |
-| `data/processed/` | Data bersih dan data uji |
+| `data/processed/` | Data bersih dan contoh input yang hanya berasal dari data latih |
 
 ## Metodologi
 
 - Split stratified 80:20 (`random_state=42`).
 - Standardisasi (KNN dan Gaussian NB) berada di dalam `Pipeline`, sehingga hanya dipelajari dari data latih.
-- Tiap algoritma dievaluasi dengan baseline 5-fold CV, lalu `GridSearchCV` (Stratified 5-fold, skor F1 macro) pada data latih saja.
-- Model terbaik dipilih berdasarkan CV F1 macro. Data uji dipakai satu kali untuk evaluasi akhir dan tidak memengaruhi pemilihan.
+- Setiap algoritma dan ruang parameternya ditetapkan sebelum evaluasi. Nested CV stratified 5-fold dilakukan pada data latih: tuning dan pemilihan algoritma berlangsung di fold bagian dalam, sementara fold luar mengestimasi performa proses pemilihan. Nilai rata-rata dan standar deviasi outer fold bersifat deskriptif, bukan interval kepercayaan.
+- Setelah itu model akhir dipilih dari 5-fold `GridSearchCV` pada seluruh data latih. Set uji 20% dipisahkan sejak awal dan metriknya hanya dibaca setelah pemilihan; metrik kandidat pada set uji bersifat deskriptif dan tidak boleh dipakai untuk mengganti pilihan atau menyetel ulang eksperimen.
 - Metrik: accuracy, precision, recall, F1 (macro dan weighted), balanced accuracy, ROC-AUC, confusion matrix.
-- `model_results.csv` memuat `CV_F1_Std` (standar deviasi F1 antar-fold), `CV_F1_Gap_To_Best` (selisih CV F1 dengan model terpilih), dan `Within_1_Std_Of_Best`. Kolom terakhir adalah penanda heuristik: model yang selisihnya masih di dalam satu std fold sebaiknya dibaca setara pada data latih, bukan "kalah".
+- `model_results.csv` memuat skor CV tuning serta `Nested_CV_F1_Macro` dan `Nested_CV_Accuracy` yang dihitung pada fold luar. Grafik perbandingan algoritma menggunakan hasil nested CV, bukan skor set uji.
+- Contoh sampel dan CSV unduhan aplikasi berasal dari data latih, bukan set uji.
 - Nilai tak hingga (`inf`) diperlakukan sebagai missing saat cleaning dan ditolak oleh validasi input aplikasi.
 
 ## Struktur
@@ -63,7 +64,7 @@ tests/               unit test
 
 ## Prototype
 
-Halaman **Prediksi** (input satu sampel dengan contoh dari data uji, atau unggah CSV/Excel), **Evaluasi Model**, dan **Dataset**.
+Halaman **Prediksi** (input satu sampel dengan contoh dari data latih, atau unggah CSV/Excel), **Evaluasi Model**, dan **Dataset**.
 
 Input aplikasi adalah tujuh fitur morfologi hasil ekstraksi citra, bukan foto beras. Fitur ukuran (Area, Perimeter, Major/Minor Axis Length, Convex Area) berbasis piksel; Eccentricity dan Extent adalah rasio tanpa satuan. Model hanya mengenali dua varietas dalam dataset.
 
@@ -75,7 +76,7 @@ Input aplikasi adalah tujuh fitur morfologi hasil ekstraksi citra, bukan foto be
 pip freeze > requirements-lock.txt
 ```
 
-Sertakan `requirements-lock.txt` di repository. Versi Python, scikit-learn, NumPy, pandas, SciPy, dan joblib yang dipakai saat training juga dicatat otomatis pada `models/model_metadata.json` (kunci `environment`). Seed acak ditetapkan di `src/config.py` (`RANDOM_STATE = 42`).
+Sertakan `requirements-lock.txt` di repository. Versi Python, scikit-learn, NumPy, pandas, SciPy, dan joblib yang dipakai saat training juga dicatat otomatis pada `models/model_metadata.json` (kunci `environment`). Metadata juga menyimpan SHA-256 file sumber dataset. Seed acak ditetapkan di `src/config.py` (`RANDOM_STATE = 42`).
 
 ## Sebelum mengumpulkan / membagikan proyek
 

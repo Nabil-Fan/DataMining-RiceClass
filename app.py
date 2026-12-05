@@ -52,8 +52,10 @@ def get_confusions() -> dict:
 
 
 def load_sample(label: str) -> None:
-    test = get_csv(str(config.TEST_CSV))
-    row = test[test[config.TARGET] == label].sample(1).iloc[0]
+    demo = get_csv(str(config.DEMO_CSV))
+    row = demo[demo[config.TARGET] == label].sample(
+        1, random_state=config.RANDOM_STATE
+    ).iloc[0]
     for feature in config.FEATURES:
         st.session_state[f"in_{feature}"] = float(row[feature])
     st.session_state["sample_ref"] = (
@@ -89,7 +91,7 @@ def single_sample_tab(model, stats: dict) -> None:
     left, right = st.columns([3, 2], gap="large")
 
     with left:
-        st.markdown("**Muat contoh dari data uji**")
+        st.markdown("**Muat contoh dari data latih**")
         buttons = st.columns(len(config.CLASSES))
         for col, label in zip(buttons, config.CLASSES):
             col.button(f"Sampel {label}", on_click=load_sample, args=(label,))
@@ -124,14 +126,14 @@ def single_sample_tab(model, stats: dict) -> None:
         ref = st.session_state.get("sample_ref")
         current = [values[f] for f in config.FEATURES]
         if ref and np.allclose(ref[1], current, rtol=1e-4, atol=1e-4):
-            st.caption(f"Label aktual sampel ini pada data uji: {ref[0]}")
+            st.caption(f"Label sampel latih (bukan evaluasi): {ref[0]}")
 
 
 def batch_tab(model, stats: dict) -> None:
     st.write("Unggah file CSV atau Excel (.xlsx, sheet pertama) dengan kolom: "
              + ", ".join(f"`{f}`" for f in config.FEATURES))
 
-    template = get_csv(str(config.TEST_CSV))[config.FEATURES].head(10)
+    template = get_csv(str(config.DEMO_CSV))[config.FEATURES].head(10)
     st.download_button(
         "Unduh contoh CSV", template.to_csv(index=False), "contoh_input.csv", "text/csv"
     )
@@ -204,20 +206,18 @@ def page_evaluation(meta: dict) -> None:
     columns[5].metric("F1 macro (uji)", f"{metrics['Test_F1_Macro']:.4f}")
     st.caption(
         "Model dipilih berdasarkan CV F1 macro pada data latih. "
-        "Data uji hanya digunakan untuk evaluasi akhir."
+        "Metrik uji ditampilkan setelah pemilihan dan tidak dipakai memilih model."
     )
-    if "Within_1_Std_Of_Best" in results.columns:
-        close = results.loc[
-            results["Within_1_Std_Of_Best"] & ~results["Selected"], "Algorithm"
-        ].tolist()
-        if close:
-            st.info(
-                f"Selisih CV F1 antara {meta['best_model']} dan {', '.join(close)} berada dalam "
-                f"satu standar deviasi antar-fold ({metrics['CV_F1_Std']:.4f}). Perbedaan "
-                "tersebut kecil, sehingga model-model ini sebaiknya dibaca setara pada data "
-                "latih; urutan hasil pada data uji dapat berbeda."
-            )
-
+    nested = meta["nested_cv"]
+    st.metric(
+        "Nested CV F1 macro (rata-rata +/- SD outer fold)",
+        f"{nested['selection_f1_macro_mean']:.4f} +/- "
+        f"{nested['selection_f1_macro_std']:.4f}",
+    )
+    st.caption(
+        "Nested CV mengukur proses pemilihan model: tuning dan pemilihan algoritma "
+        "dilakukan hanya di fold bagian dalam."
+    )
     st.subheader("Perbandingan algoritma")
     st.dataframe(results.drop(columns=["Best_Params"]), hide_index=True)
     with st.expander("Parameter terbaik hasil tuning"):
